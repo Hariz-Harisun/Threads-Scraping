@@ -38,9 +38,10 @@ public static class ApiClient
         string username,
         string baseDirectory,
         int maxPages = 1,
+        bool useTxtExtension = false,
         CancellationToken cancellationToken = default)
     {
-        await FetchPagedEndpointAsync(client, username, baseDirectory, maxPages, endpointType: "threads", cancellationToken);
+        await FetchPagedEndpointAsync(client, username, baseDirectory, maxPages, endpointType: "threads", useTxtExtension, cancellationToken);
     }
 
     public static async Task FetchUserRepliesAndSaveAsync(
@@ -48,9 +49,10 @@ public static class ApiClient
         string username,
         string baseDirectory,
         int maxPages = 1,
+        bool useTxtExtension = false,
         CancellationToken cancellationToken = default)
     {
-        await FetchPagedEndpointAsync(client, username, baseDirectory, maxPages, endpointType: "replies", cancellationToken);
+        await FetchPagedEndpointAsync(client, username, baseDirectory, maxPages, endpointType: "replies", useTxtExtension, cancellationToken);
     }
 
     private static async Task FetchPagedEndpointAsync(
@@ -59,6 +61,7 @@ public static class ApiClient
         string baseDirectory,
         int maxPages,
         string endpointType,
+        bool useTxtExtension,
         CancellationToken cancellationToken)
     {
         string? cursor = null;
@@ -82,7 +85,8 @@ public static class ApiClient
             using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
 
-            var pageFileName = $"{endpointType}_page{page}.json";
+            var ext = useTxtExtension ? ".txt" : ".json";
+            var pageFileName = $"{endpointType}_page{page}{ext}";
             var pagePath = Path.Combine(userDir, pageFileName);
 
             var options = new JsonSerializerOptions { WriteIndented = true };
