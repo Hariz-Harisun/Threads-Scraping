@@ -7,6 +7,9 @@ var outputPath = args.Length > 1 ? args[1] : "threads.json";
 try
 {
     using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+    // Automatically start and ensure local Python API is running
+    await ApiManager.EnsureApiRunningAsync(client);
+
     await ApiClient.FetchAndSaveAsync(client, username, outputPath);
     Console.WriteLine($"Saved Threads data for @{username.Trim()} to {Path.GetFullPath(outputPath)}");
     return 0;
@@ -34,8 +37,12 @@ catch (IOException ex)
 }
 catch (Exception ex)
 {
-    Console.Error.WriteLine($"Unexpected error: {ex.Message}");
+    Console.Error.WriteLine($"Error: {ex.Message}");
     return 1;
+}
+finally
+{
+    ApiManager.StopApi();
 }
 
 public partial class Program;
