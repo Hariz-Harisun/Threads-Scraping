@@ -11,18 +11,22 @@ var command = args[0].ToLowerInvariant();
 
 if (command == "combine")
 {
+    // dotnet run --project ThreadsScraping -- combine <username> <threads|replies> <startPage> <endPage> [resultDir] [json|txt]
     var username = args.Length > 1 ? args[1] : "selenagomez";
-    var resultDir = args.Length > 2 ? args[2] : "results";
-    var fileType = args.Length > 3 ? args[3] : "json";
+    var dataType = args.Length > 2 ? args[2] : "threads";
+    int startPage = args.Length > 3 && int.TryParse(args[3], out var sp) ? sp : 1;
+    int endPage = args.Length > 4 && int.TryParse(args[4], out var ep) ? ep : 10;
+    var resultDir = args.Length > 5 ? args[5] : "results";
+    var fileType = args.Length > 6 ? args[6] : "txt";
 
     try
     {
-        ApiClient.CombinePages(username, resultDir, fileType);
+        ApiClient.CombineRange(username, resultDir, dataType, startPage, endPage, fileType);
         return 0;
     }
     catch (Exception ex)
     {
-        Console.Error.WriteLine($"Error combining pages: {ex.Message}");
+        Console.Error.WriteLine($"Error combining range: {ex.Message}");
         return 1;
     }
 }
@@ -65,11 +69,11 @@ static void PrintUsage()
     Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads <username> [resultDir] [additionalPages] [txt]");
     Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies <username> [resultDir] [additionalPages] [txt]");
     Console.WriteLine("  dotnet run --project ThreadsScraping -- all <username> [resultDir] [additionalPages] [txt]");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- combine <username> [resultDir] [json|txt]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- combine <username> <threads|replies> <startPage> <endPage> [resultDir] [json|txt]");
     Console.WriteLine();
     Console.WriteLine("Examples:");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- all aznahabas results 5 txt");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- combine aznahabas results txt");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- combine aznahabas threads 1 10 results txt");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- combine aznahabas replies 11 20 results json");
 }
 
 static async Task<int> RunUserThreadsAsync(string[] args)

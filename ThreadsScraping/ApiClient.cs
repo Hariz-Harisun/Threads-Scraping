@@ -55,14 +55,19 @@ public static class ApiClient
         await FetchPagedEndpointAsync(client, username, baseDirectory, additionalPages, endpointType: "replies", useTxtExtension, cancellationToken);
     }
 
-    public static void CombinePages(string username, string baseDirectory, string fileType)
+    public static void CombineRange(string username, string baseDirectory, string dataType, int startPage, int endPage, string fileType)
     {
         var cleanUser = username.Trim().TrimStart('@');
         var userDir = Path.Combine(baseDirectory, cleanUser);
         if (!Directory.Exists(userDir))
         {
-            Console.WriteLine($"Directory not found: {userDir}");
-            return;
+            throw new DirectoryNotFoundException($"Directory not found: {userDir}");
+        }
+
+        var dtype = dataType.Trim().ToLowerInvariant();
+        if (dtype != "threads" && dtype != "replies")
+        {
+            throw new ArgumentException("Data type must be either 'threads' or 'replies'");
         }
 
         var ext = fileType.TrimStart('.').ToLowerInvariant();
@@ -71,104 +76,89 @@ public static class ApiClient
             throw new ArgumentException("File type must be either 'json' or 'txt'");
         }
 
-        // Combine threads_page*.{json|txt} and replies_page*.{json|txt}
-        foreach (var prefix in new[] { "threads", "replies" })
+        var matchedFiles = new List<string>();
+        for (int p = startPage; p <= endPage; p++)
         {
-            var matchedFiles = Directory.GetFiles(userDir, $"{prefix}_page*.{ext}")
-                .OrderBy(f => ExtractPageNumber(f, prefix))
-                .ToList();
-
-            if (matchedFiles.Count == 0)
+            var filePath = Path.Combine(userDir, $"{dtype}_page{p}.{ext}");
+            if (File.Exists(filePath))
             {
-                continue;
+                matchedFiles.Add(filePath);
             }
+        }
 
-            var combinedThreads = new List<JsonElement>();
-            JsonElement? userObj = null;
-            int totalThreadCount = 0;
-            string? lastCursor = null;
-            bool finalHasMore = false;
+        if (matchedFiles.Count == 0)
+        {
+            Console.WriteLine($"No files found for {dtype} pages {startPage} to {endPage} with extension .{ext} in {userDir}");
+            return;
+        }
 
-            foreach (var filePath in matchedFiles)
+        var combinedThreads = new List<JsonElement>();
+        JsonElement? userObj = null;
+        int totalThreadCount = 0;
+        string? lastCursor = null;
+        bool finalHasMore = false;
+
+        foreach (var filePath in matchedFiles)
+        {
+            try
             {
-                try
+                var content = File.ReadAllText(filePath);
+                using var doc = JsonDocument.Parse(content);
+                var root = doc.RootElement;
+
+                if (userObj == null && root.TryGetProperty("user", out var u))
                 {
-                    var content = File.ReadAllText(filePath);
-                    using var doc = JsonDocument.Parse(content);
-                    var root = doc.RootElement;
+                    userObj = u.Clone();
+                }
 
-                    if (userObj == null && root.TryGetProperty("user", out var u))
-                    {
-                        userObj = u.Clone();
-                    }
+                if (root.TryGetProperty("thread_count", out var tc) && tc.ValueKind == JsonValueKind.Number)
+                {
+                    totalThreadCount += tc.GetInt32();
+                }
 
-                    if (root.TryGetProperty("thread_count", out var tc) && tc.ValueKind == JsonValueKind.Number)
+                if (root.TryGetProperty("threads", out var thArr) && thArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var th in thArr.EnumerateArray())
                     {
-                        totalThreadCount += tc.GetInt32();
-                    }
-
-                    if (root.TryGetProperty("threads", out var thArr) && thArr.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var th in thArr.EnumerateArray())
-                        {
-                            combinedThreads.Add(th.Clone());
-                        }
-                    }
-
-                    if (root.TryGetProperty("next_cursor", out var nc))
-                    {
-                        if (nc.ValueKind != JsonValueKind.Null)
-                            lastCursor = nc.GetString();
-                        else
-                            lastCursor = null;
-                    }
-
-                    if (root.TryGetProperty("has_more", out var hm))
-                    {
-                        finalHasMore = hm.GetBoolean();
+                        combinedThreads.Add(th.Clone());
                     }
                 }
-                catch (Exception ex)
+
+                if (root.TryGetProperty("next_cursor", out var nc))
                 {
-                    Console.Error.WriteLine($"Warning: Error reading {filePath}: {ex.Message}");
+                    if (nc.ValueKind != JsonValueKind.Null)
+                        lastCursor = nc.GetString();
+                    else
+                        lastCursor = null;
+                }
+
+                if (root.TryGetProperty("has_more", out var hm))
+                {
+                    finalHasMore = hm.GetBoolean();
                 }
             }
-
-            // Build combined structure
-            var combinedObj = new Dictionary<string, object?>
+            catch (Exception ex)
             {
-                { "user", userObj },
-                { "thread_count", totalThreadCount },
-                { "threads", combinedThreads },
-                { "next_cursor", lastCursor },
-                { "has_more", finalHasMore }
-            };
-
-            var options = new JsonSerializerOptions { WriteIndented = true };
-            var combinedJson = JsonSerializer.Serialize(combinedObj, options);
-
-            var combinedFileName = $"{prefix}_combined.{ext}";
-            var combinedPath = Path.Combine(userDir, combinedFileName);
-            File.WriteAllText(combinedPath, combinedJson + Environment.NewLine);
-            Console.WriteLine($"Successfully combined {matchedFiles.Count} {prefix} pages into {Path.GetFullPath(combinedPath)}");
-        }
-    }
-
-    private static int ExtractPageNumber(string filePath, string prefix)
-    {
-        try
-        {
-            var fileName = Path.GetFileNameWithoutExtension(filePath); // e.g. threads_page1
-            var numPart = fileName.Replace($"{prefix}_page", "");
-            if (int.TryParse(numPart, out var num))
-            {
-                return num;
+                Console.Error.WriteLine($"Warning: Error reading {filePath}: {ex.Message}");
             }
         }
-        catch
+
+        var combinedObj = new Dictionary<string, object?>
         {
-        }
-        return 0;
+            { "user", userObj },
+            { "thread_count", totalThreadCount },
+            { "threads", combinedThreads },
+            { "next_cursor", lastCursor },
+            { "has_more", finalHasMore }
+        };
+
+        var options = new JsonSerializerOptions { WriteIndented = true };
+        var combinedJson = JsonSerializer.Serialize(combinedObj, options);
+
+        var combinedFileName = $"{dtype}_pages_{startPage}_to_{endPage}_combined.{ext}";
+        var combinedPath = Path.Combine(userDir, combinedFileName);
+        File.WriteAllText(combinedPath, combinedJson + Environment.NewLine);
+        Console.WriteLine($"Successfully combined {matchedFiles.Count} {dtype} pages ({startPage}-{endPage}) into {Path.GetFullPath(combinedPath)}");
     }
 
     private static async Task FetchPagedEndpointAsync(
