@@ -9,7 +9,7 @@ if (args.Length == 0)
 
 var command = args[0].ToLowerInvariant();
 
-if (command != "user-threads" && command != "user-replies" && command != "post-replies" && command != "all" && command != "--help" && command != "-h")
+if (command != "user-threads" && command != "user-replies" && command != "all" && command != "--help" && command != "-h")
 {
     return await RunUserThreadsAsync(args);
 }
@@ -27,10 +27,6 @@ if (command == "user-threads")
 else if (command == "user-replies")
 {
     return await RunUserRepliesAsync(args.Skip(1).ToArray());
-}
-else if (command == "post-replies")
-{
-    return await RunPostRepliesAsync(args.Skip(1).ToArray());
 }
 else if (command == "all")
 {
@@ -50,14 +46,12 @@ static void PrintUsage()
     Console.WriteLine("Commands:");
     Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads <username> [outputPath] [maxPages]");
     Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies <username> [outputPath] [maxPages]");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- post-replies <postId> [outputPath]");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- all <username> <postId> [maxPages]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- all <username> [maxPages]");
     Console.WriteLine();
     Console.WriteLine("Examples:");
     Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads selenagomez threads.json 3");
     Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies nasa replies.json 2");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- post-replies DHcqKN_ufwv post_replies.json");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- all selenagomez DHcqKN_ufwv 2");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- all selenagomez 3");
 }
 
 static async Task<int> RunUserThreadsAsync(string[] args)
@@ -110,51 +104,23 @@ static async Task<int> RunUserRepliesAsync(string[] args)
     }
 }
 
-static async Task<int> RunPostRepliesAsync(string[] args)
-{
-    var postId = args.Length > 0 ? args[0] : "DHcqKN_ufwv";
-    var outputPath = args.Length > 1 ? args[1] : "post_replies.json";
-
-    try
-    {
-        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-        await ApiManager.EnsureApiRunningAsync(client);
-        await ApiClient.FetchPostRepliesAndSaveAsync(client, postId, outputPath);
-        Console.WriteLine("Finished fetching post replies for " + postId + ".");
-        return 0;
-    }
-    catch (Exception ex)
-    {
-        PrintError(ex);
-        return 1;
-    }
-    finally
-    {
-        ApiManager.StopApi();
-    }
-}
-
 static async Task<int> RunAllAsync(string[] args)
 {
     var username = args.Length > 0 ? args[0] : "selenagomez";
-    var postId = args.Length > 1 ? args[1] : "DHcqKN_ufwv";
-    int maxPages = args.Length > 2 && int.TryParse(args[2], out var p) ? Math.Max(1, p) : 1;
+    int maxPages = args.Length > 1 && int.TryParse(args[1], out var p) ? Math.Max(1, p) : 1;
 
     try
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         await ApiManager.EnsureApiRunningAsync(client);
 
-        Console.WriteLine("=== 1/3: Fetching user threads for @" + username + " (up to " + maxPages + " pages) ===");
+        Console.WriteLine("=== 1/2: Fetching user threads for @" + username + " (up to " + maxPages + " pages) ===");
         await ApiClient.FetchAndSaveAsync(client, username, username + "_threads.json", maxPages);
 
-        Console.WriteLine("\n=== 2/3: Fetching user replies for @" + username + " (up to " + maxPages + " pages) ===");
+        Console.WriteLine("\n=== 2/2: Fetching user replies for @" + username + " (up to " + maxPages + " pages) ===");
         await ApiClient.FetchUserRepliesAndSaveAsync(client, username, username + "_replies.json", maxPages);
 
-        Console.WriteLine("\n=== 3/3: Fetching post replies for post " + postId + " ===");
-        await ApiClient.FetchPostRepliesAndSaveAsync(client, postId, postId + "_post_replies.json");
-
-        Console.WriteLine("\nAll 3 data types successfully fetched and saved!");
+        Console.WriteLine("\nAll user data successfully fetched and saved!");
         return 0;
     }
     catch (Exception ex)

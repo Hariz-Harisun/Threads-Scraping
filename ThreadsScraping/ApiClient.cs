@@ -33,14 +33,6 @@ public static class ApiClient
         return url;
     }
 
-    public static string BuildPostRepliesUrl(string postId, string baseUrl = DefaultBaseUrl)
-    {
-        if (string.IsNullOrWhiteSpace(postId))
-            throw new ArgumentException("Post ID cannot be empty.", nameof(postId));
-
-        return $"{baseUrl.TrimEnd('/')}/posts/replies?post={Uri.EscapeDataString(postId.Trim())}";
-    }
-
     public static async Task FetchAndSaveAsync(
         HttpClient client,
         string username,
@@ -59,24 +51,6 @@ public static class ApiClient
         CancellationToken cancellationToken = default)
     {
         await FetchPagedEndpointAsync(client, username, outputPath, maxPages, endpointType: "replies", cancellationToken);
-    }
-
-    public static async Task FetchPostRepliesAndSaveAsync(
-        HttpClient client,
-        string postId,
-        string outputPath,
-        CancellationToken cancellationToken = default)
-    {
-        var url = BuildPostRepliesUrl(postId);
-        using var response = await client.GetAsync(url, cancellationToken);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        response.EnsureSuccessStatusCode();
-
-        using var document = JsonDocument.Parse(body);
-        var options = new JsonSerializerOptions { WriteIndented = true };
-        var json = JsonSerializer.Serialize(document.RootElement, options);
-        await File.WriteAllTextAsync(outputPath, json + Environment.NewLine, cancellationToken);
-        Console.WriteLine($"Saved post replies to {Path.GetFullPath(outputPath)}");
     }
 
     private static async Task FetchPagedEndpointAsync(
