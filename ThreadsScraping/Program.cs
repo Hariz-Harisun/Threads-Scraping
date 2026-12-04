@@ -9,6 +9,24 @@ if (args.Length == 0)
 
 var command = args[0].ToLowerInvariant();
 
+if (command == "combine")
+{
+    var username = args.Length > 1 ? args[1] : "selenagomez";
+    var resultDir = args.Length > 2 ? args[2] : "results";
+    var fileType = args.Length > 3 ? args[3] : "json";
+
+    try
+    {
+        ApiClient.CombinePages(username, resultDir, fileType);
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Error combining pages: {ex.Message}");
+        return 1;
+    }
+}
+
 if (command != "user-threads" && command != "user-replies" && command != "all" && command != "--help" && command != "-h")
 {
     return await RunUserThreadsAsync(args);
@@ -44,13 +62,14 @@ static void PrintUsage()
     Console.WriteLine("Threads Scraping CLI (.NET)");
     Console.WriteLine();
     Console.WriteLine("Commands:");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads <username> [resultDir] [maxPages] [txt]");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies <username> [resultDir] [maxPages] [txt]");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- all <username> [resultDir] [maxPages] [txt]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads <username> [resultDir] [additionalPages] [txt]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies <username> [resultDir] [additionalPages] [txt]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- all <username> [resultDir] [additionalPages] [txt]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- combine <username> [resultDir] [json|txt]");
     Console.WriteLine();
     Console.WriteLine("Examples:");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads selenagomez results 3 txt");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- all selenagomez results 3 txt");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- all aznahabas results 5 txt");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- combine aznahabas results txt");
 }
 
 static async Task<int> RunUserThreadsAsync(string[] args)
@@ -65,7 +84,7 @@ static async Task<int> RunUserThreadsAsync(string[] args)
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         await ApiManager.EnsureApiRunningAsync(client);
         await ApiClient.FetchAndSaveAsync(client, username, resultDir, maxPages, useTxt);
-        Console.WriteLine($"Finished fetching {maxPages} page(s) of threads for @{username.Trim()}.");
+        Console.WriteLine($"Finished fetching threads for @{username.Trim()}.");
         return 0;
     }
     catch (Exception ex)
@@ -91,7 +110,7 @@ static async Task<int> RunUserRepliesAsync(string[] args)
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         await ApiManager.EnsureApiRunningAsync(client);
         await ApiClient.FetchUserRepliesAndSaveAsync(client, username, resultDir, maxPages, useTxt);
-        Console.WriteLine($"Finished fetching {maxPages} page(s) of user replies for @{username.Trim()}.");
+        Console.WriteLine($"Finished fetching user replies for @{username.Trim()}.");
         return 0;
     }
     catch (Exception ex)
@@ -117,10 +136,10 @@ static async Task<int> RunAllAsync(string[] args)
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         await ApiManager.EnsureApiRunningAsync(client);
 
-        Console.WriteLine($"=== 1/2: Fetching user threads for @{username} (up to {maxPages} pages) ===");
+        Console.WriteLine($"=== 1/2: Fetching user threads for @{username} ===");
         await ApiClient.FetchAndSaveAsync(client, username, resultDir, maxPages, useTxt);
 
-        Console.WriteLine($"\n=== 2/2: Fetching user replies for @{username} (up to {maxPages} pages) ===");
+        Console.WriteLine($"\n=== 2/2: Fetching user replies for @{username} ===");
         await ApiClient.FetchUserRepliesAndSaveAsync(client, username, resultDir, maxPages, useTxt);
 
         Console.WriteLine("\nAll user data successfully fetched and saved!");
@@ -140,15 +159,15 @@ static async Task<int> RunAllAsync(string[] args)
 static void PrintError(Exception ex)
 {
     if (ex is ArgumentException argEx)
-        Console.Error.WriteLine("Invalid input: " + argEx.Message);
+        Console.Error.WriteLine($"Invalid input: {argEx.Message}");
     else if (ex is HttpRequestException httpEx)
-        Console.Error.WriteLine("HTTP error: " + httpEx.Message);
+        Console.Error.WriteLine($"HTTP error: {httpEx.Message}");
     else if (ex is JsonException jsonEx)
-        Console.Error.WriteLine("JSON error: " + jsonEx.Message);
+        Console.Error.WriteLine($"JSON error: {jsonEx.Message}");
     else if (ex is IOException ioEx)
-        Console.Error.WriteLine("I/O error: " + ioEx.Message);
+        Console.Error.WriteLine($"I/O error: {ioEx.Message}");
     else
-        Console.Error.WriteLine("Error: " + ex.Message);
+        Console.Error.WriteLine($"Error: {ex.Message}");
 }
 
 public partial class Program;
