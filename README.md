@@ -1,35 +1,32 @@
 # Threads Scraping Console
 
-.NET console client for [omkarcloud/threads-scraper](https://github.com/omkarcloud/threads-scraper).
-
-## Prerequisites
-
-1. Clone and install the Python API:
-
-```bash
-git clone https://github.com/omkarcloud/threads-scraper
-cd threads-scraper
-python -m pip install -r requirements.txt
-python run.py
-```
-
-The API must listen on `http://localhost:8000`.
+.NET console client for [omkarcloud/threads-scraper](https://github.com/omkarcloud/threads-scraper) with automatic local API management, multi-page pagination, user replies, and post replies support.
 
 ## Run
 
-From this directory:
+The console automatically starts and manages the local Python Threads Scraper API if it is not already running.
 
+### 1. User Threads (with Pagination)
 ```bash
-dotnet run --project ThreadsScraping -- selenagomez threads.json 5
+dotnet run --project ThreadsScraping -- user-threads selenagomez threads.json 3
+```
+*(Backward compatible: `dotnet run --project ThreadsScraping -- selenagomez threads.json 3` also works)*
+
+### 2. User Replies
+```bash
+dotnet run --project ThreadsScraping -- user-replies nasa replies.json 2
 ```
 
-Arguments:
+### 3. Post Replies & Conversation Chains
+```bash
+dotnet run --project ThreadsScraping -- post-replies DHcqKN_ufwv post_replies.json
+```
 
-1. Threads username. Default: `selenagomez`.
-2. Output JSON path. Default: `threads.json`. (With pagination, saves as `threads_page1.json`, `threads_page2.json`, etc.)
-3. Number of pages to fetch using pagination cursors (`next_cursor`). Default: `1`.
+## Commands & Arguments
 
-The client automatically spins up the local Python API at `http://localhost:8000` if not already running, traverses pages via cursors, and shuts down cleanly.
+- **`user-threads`**: `<username>` `[outputPath]` `[maxPages]`
+- **`user-replies`**: `<username>` `[outputPath]` `[maxPages]`
+- **`post-replies`**: `<postIdOrCode>` `[outputPath]`
 
 ## Test
 
