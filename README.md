@@ -20,21 +20,16 @@ The API must listen on `http://localhost:8000`.
 From this directory:
 
 ```bash
-dotnet run --project ThreadsScraping -- selenagomez threads.json
+dotnet run --project ThreadsScraping -- selenagomez threads.json 5
 ```
 
 Arguments:
 
 1. Threads username. Default: `selenagomez`.
-2. Output JSON path. Default: `threads.json`.
+2. Output JSON path. Default: `threads.json`. (With pagination, saves as `threads_page1.json`, `threads_page2.json`, etc.)
+3. Number of pages to fetch using pagination cursors (`next_cursor`). Default: `1`.
 
-The client calls:
-
-```text
-http://localhost:8000/users/threads?user=<username>
-```
-
-It validates the response as JSON, formats it with indentation, and saves it to the requested path.
+The client automatically spins up the local Python API at `http://localhost:8000` if not already running, traverses pages via cursors, and shuts down cleanly.
 
 ## Test
 

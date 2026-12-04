@@ -3,6 +3,7 @@ using ThreadsScraping;
 
 var username = args.Length > 0 ? args[0] : "selenagomez";
 var outputPath = args.Length > 1 ? args[1] : "threads.json";
+int maxPages = args.Length > 2 && int.TryParse(args[2], out var p) ? Math.Max(1, p) : 1;
 
 try
 {
@@ -10,8 +11,8 @@ try
     // Automatically start and ensure local Python API is running
     await ApiManager.EnsureApiRunningAsync(client);
 
-    await ApiClient.FetchAndSaveAsync(client, username, outputPath);
-    Console.WriteLine($"Saved Threads data for @{username.Trim()} to {Path.GetFullPath(outputPath)}");
+    await ApiClient.FetchAndSaveAsync(client, username, outputPath, maxPages);
+    Console.WriteLine($"Finished fetching {maxPages} page(s) for @{username.Trim()}.");
     return 0;
 }
 catch (ArgumentException ex)
