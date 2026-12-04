@@ -1,36 +1,32 @@
 # Threads Scraping Console
 
-.NET console client for [omkarcloud/threads-scraper](https://github.com/omkarcloud/threads-scraper) with automatic local API management, multi-page pagination, structured output directories (`results/<username>/`), and optional `.txt` file formatting.
+.NET console client for [omkarcloud/threads-scraper](https://github.com/omkarcloud/threads-scraper) with automatic local API management, multi-page pagination, structured output directories (`results/<username>/`), optional `.txt` file formatting, and smart continuation (`next_cursor` resume).
 
 ## Run
 
 The console automatically starts and manages the local Python Threads Scraper API if it is not already running.
 
-### 1. Fetch Both Threads & Replies (`all`) as `.txt` files
+### 1. Fetch or Continue Scraping (`all`)
 ```bash
-dotnet run --project ThreadsScraping -- all selenagomez results 3 txt
+dotnet run --project ThreadsScraping -- all aznahabas results 5 txt
 ```
-Saves into:
-- `results/selenagomez/threads_page1.txt`
-- `results/selenagomez/threads_page2.txt`
-- `results/selenagomez/replies_page1.txt`
-- etc. (Content remains formatted JSON)
+- If pages 1–10 already exist, running this automatically detects them, reads the `next_cursor` from page 10, and continues fetching the next 5 pages as `threads_page11.txt`, `threads_page12.txt`, etc.
 
-### 2. User Threads Only
+### 2. User Threads Only (with Continuation)
 ```bash
-dotnet run --project ThreadsScraping -- user-threads selenagomez results 3 txt
+dotnet run --project ThreadsScraping -- user-threads aznahabas results 5 txt
 ```
 
-### 3. User Replies Only
+### 3. User Replies Only (with Continuation)
 ```bash
-dotnet run --project ThreadsScraping -- user-replies nasa results 2 txt
+dotnet run --project ThreadsScraping -- user-replies aznahabas results 5 txt
 ```
 
 ## Commands & Arguments
 
-- **`all`**: `<username>` `[resultDir]` `[maxPages]` `[txt]`
-- **`user-threads`**: `<username>` `[resultDir]` `[maxPages]` `[txt]`
-- **`user-replies`**: `<username>` `[resultDir]` `[maxPages]` `[txt]`
+- **`all`**: `<username>` `[resultDir]` `[additionalPages]` `[txt]`
+- **`user-threads`**: `<username>` `[resultDir]` `[additionalPages]` `[txt]`
+- **`user-replies`**: `<username>` `[resultDir]` `[additionalPages]` `[txt]`
 
 ## Test
 
