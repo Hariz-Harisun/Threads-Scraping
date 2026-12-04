@@ -6,7 +6,7 @@ var tests = new (string Name, Action Test)[]
 {
     ("Builds the API URL with escaped username", BuildsApiUrlWithEscapedUsername),
     ("Rejects invalid usernames", RejectsInvalidUsernames),
-    ("Writes indented JSON", WritesIndentedJson)
+    ("Writes indented JSON to user directory", WritesIndentedJson)
 };
 
 var failures = new List<string>();
@@ -41,14 +41,19 @@ static void RejectsInvalidUsernames()
 static void WritesIndentedJson()
 {
     using var client = new HttpClient(new StubHandler("{\"threads\":[]}"));
-    var output = Path.Combine(Path.GetTempPath(), $"threads-test-{Guid.NewGuid():N}.json");
+    var tempDir = Path.Combine(Path.GetTempPath(), $"threads-test-{Guid.NewGuid():N}");
+    Directory.CreateDirectory(tempDir);
 
-    ApiClient.FetchAndSaveAsync(client, "selena", output).GetAwaiter().GetResult();
+    ApiClient.FetchAndSaveAsync(client, "selena", tempDir).GetAwaiter().GetResult();
 
-    var content = File.ReadAllText(output);
+    var expectedFile = Path.Combine(tempDir, "selena", "threads_page1.json");
+    Assert(File.Exists(expectedFile), $"File not found at {expectedFile}");
+
+    var content = File.ReadAllText(expectedFile);
     Assert(content.Contains(Environment.NewLine), "JSON was not indented");
     Assert(content.Contains("\"threads\""), content);
-    File.Delete(output);
+    
+    Directory.Delete(tempDir, true);
 }
 
 static void Assert(bool condition, string message)

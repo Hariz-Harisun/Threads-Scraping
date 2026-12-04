@@ -44,28 +44,28 @@ static void PrintUsage()
     Console.WriteLine("Threads Scraping CLI (.NET)");
     Console.WriteLine();
     Console.WriteLine("Commands:");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads <username> [outputPath] [maxPages]");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies <username> [outputPath] [maxPages]");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- all <username> [maxPages]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads <username> [resultDir] [maxPages]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies <username> [resultDir] [maxPages]");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- all <username> [resultDir] [maxPages]");
     Console.WriteLine();
     Console.WriteLine("Examples:");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads selenagomez threads.json 3");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies nasa replies.json 2");
-    Console.WriteLine("  dotnet run --project ThreadsScraping -- all selenagomez 3");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-threads selenagomez results 3");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- user-replies nasa results 2");
+    Console.WriteLine("  dotnet run --project ThreadsScraping -- all selenagomez results 3");
 }
 
 static async Task<int> RunUserThreadsAsync(string[] args)
 {
     var username = args.Length > 0 ? args[0] : "selenagomez";
-    var outputPath = args.Length > 1 ? args[1] : "threads.json";
+    var resultDir = args.Length > 1 ? args[1] : "results";
     int maxPages = args.Length > 2 && int.TryParse(args[2], out var p) ? Math.Max(1, p) : 1;
 
     try
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         await ApiManager.EnsureApiRunningAsync(client);
-        await ApiClient.FetchAndSaveAsync(client, username, outputPath, maxPages);
-        Console.WriteLine("Finished fetching " + maxPages + " page(s) of threads for @" + username.Trim() + ".");
+        await ApiClient.FetchAndSaveAsync(client, username, resultDir, maxPages);
+        Console.WriteLine($"Finished fetching {maxPages} page(s) of threads for @{username.Trim()}.");
         return 0;
     }
     catch (Exception ex)
@@ -82,15 +82,15 @@ static async Task<int> RunUserThreadsAsync(string[] args)
 static async Task<int> RunUserRepliesAsync(string[] args)
 {
     var username = args.Length > 0 ? args[0] : "nasa";
-    var outputPath = args.Length > 1 ? args[1] : "user_replies.json";
+    var resultDir = args.Length > 1 ? args[1] : "results";
     int maxPages = args.Length > 2 && int.TryParse(args[2], out var p) ? Math.Max(1, p) : 1;
 
     try
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         await ApiManager.EnsureApiRunningAsync(client);
-        await ApiClient.FetchUserRepliesAndSaveAsync(client, username, outputPath, maxPages);
-        Console.WriteLine("Finished fetching " + maxPages + " page(s) of user replies for @" + username.Trim() + ".");
+        await ApiClient.FetchUserRepliesAndSaveAsync(client, username, resultDir, maxPages);
+        Console.WriteLine($"Finished fetching {maxPages} page(s) of user replies for @{username.Trim()}.");
         return 0;
     }
     catch (Exception ex)
@@ -107,18 +107,19 @@ static async Task<int> RunUserRepliesAsync(string[] args)
 static async Task<int> RunAllAsync(string[] args)
 {
     var username = args.Length > 0 ? args[0] : "selenagomez";
-    int maxPages = args.Length > 1 && int.TryParse(args[1], out var p) ? Math.Max(1, p) : 1;
+    var resultDir = args.Length > 1 ? args[1] : "results";
+    int maxPages = args.Length > 2 && int.TryParse(args[2], out var p) ? Math.Max(1, p) : 1;
 
     try
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         await ApiManager.EnsureApiRunningAsync(client);
 
-        Console.WriteLine("=== 1/2: Fetching user threads for @" + username + " (up to " + maxPages + " pages) ===");
-        await ApiClient.FetchAndSaveAsync(client, username, username + "_threads.json", maxPages);
+        Console.WriteLine($"=== 1/2: Fetching user threads for @{username} (up to {maxPages} pages) ===");
+        await ApiClient.FetchAndSaveAsync(client, username, resultDir, maxPages);
 
-        Console.WriteLine("\n=== 2/2: Fetching user replies for @" + username + " (up to " + maxPages + " pages) ===");
-        await ApiClient.FetchUserRepliesAndSaveAsync(client, username, username + "_replies.json", maxPages);
+        Console.WriteLine($"\n=== 2/2: Fetching user replies for @{username} (up to {maxPages} pages) ===");
+        await ApiClient.FetchUserRepliesAndSaveAsync(client, username, resultDir, maxPages);
 
         Console.WriteLine("\nAll user data successfully fetched and saved!");
         return 0;

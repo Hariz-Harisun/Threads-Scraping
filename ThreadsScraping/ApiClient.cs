@@ -36,39 +36,42 @@ public static class ApiClient
     public static async Task FetchAndSaveAsync(
         HttpClient client,
         string username,
-        string outputPath,
+        string baseDirectory,
         int maxPages = 1,
         CancellationToken cancellationToken = default)
     {
-        await FetchPagedEndpointAsync(client, username, outputPath, maxPages, endpointType: "threads", cancellationToken);
+        await FetchPagedEndpointAsync(client, username, baseDirectory, maxPages, endpointType: "threads", cancellationToken);
     }
 
     public static async Task FetchUserRepliesAndSaveAsync(
         HttpClient client,
         string username,
-        string outputPath,
+        string baseDirectory,
         int maxPages = 1,
         CancellationToken cancellationToken = default)
     {
-        await FetchPagedEndpointAsync(client, username, outputPath, maxPages, endpointType: "replies", cancellationToken);
+        await FetchPagedEndpointAsync(client, username, baseDirectory, maxPages, endpointType: "replies", cancellationToken);
     }
 
     private static async Task FetchPagedEndpointAsync(
         HttpClient client,
-        string identifier,
-        string outputPath,
+        string username,
+        string baseDirectory,
         int maxPages,
         string endpointType,
         CancellationToken cancellationToken)
     {
         string? cursor = null;
+        var cleanUser = username.Trim().TrimStart('@');
+        var userDir = Path.Combine(baseDirectory, cleanUser);
+        Directory.CreateDirectory(userDir);
 
         for (int page = 1; page <= maxPages; page++)
         {
             var url = endpointType switch
             {
-                "threads" => BuildUserThreadsUrl(identifier, cursor),
-                "replies" => BuildUserRepliesUrl(identifier, cursor),
+                "threads" => BuildUserThreadsUrl(username, cursor),
+                "replies" => BuildUserRepliesUrl(username, cursor),
                 _ => throw new ArgumentException($"Unknown endpoint type: {endpointType}")
             };
 
@@ -79,20 +82,8 @@ public static class ApiClient
             using var document = JsonDocument.Parse(body);
             var root = document.RootElement;
 
-            string pagePath = outputPath;
-            if (maxPages > 1)
-            {
-                var dir = Path.GetDirectoryName(outputPath) ?? "";
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
-                var fileNameWithoutExt = Path.GetFileNameWithoutExtension(outputPath);
-                if (string.IsNullOrEmpty(fileNameWithoutExt)) fileNameWithoutExt = endpointType;
-                var ext = Path.GetExtension(outputPath);
-                if (string.IsNullOrEmpty(ext)) ext = ".json";
-                pagePath = Path.Combine(dir, $"{fileNameWithoutExt}_page{page}{ext}");
-            }
+            var pageFileName = $"{endpointType}_page{page}.json";
+            var pagePath = Path.Combine(userDir, pageFileName);
 
             var options = new JsonSerializerOptions { WriteIndented = true };
             var json = JsonSerializer.Serialize(root, options);
